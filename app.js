@@ -74,7 +74,7 @@ async function loadSurah(num, autoText) {
 }
 async function autoFindSurah(spoken) {
   const clean = norm(spoken);
-  if (clean.length < 6) return false;
+  if (clean.length < 5) return false;
   $('toast').textContent = 'Ищу суру по голосу: ' + spoken;
   try {
     const q = encodeURIComponent(clean.split(' ').slice(0, 4).join(' '));
@@ -97,7 +97,7 @@ async function matchWords(spoken) {
   if (!sw.length) return;
 
   if (cursor === 0 && wordsData.length > 0) {
-    const firstMatch = wordsData.slice(0, 12).some(w => sw.some(s => sim(w.norm, s) >= 0.75));
+    const firstMatch = wordsData.slice(0, 15).some(w => sw.some(s => sim(w.norm, s) >= 0.65));
     if (!firstMatch) {
       const switched = await autoFindSurah(spoken);
       if (switched) return;
@@ -107,9 +107,9 @@ async function matchWords(spoken) {
   sw.forEach(word => {
     if (cursor >= wordsData.length) return;
     let matchedIdx = -1;
-    for (let look = 0; look <= 3; look++) {
+    for (let look = 0; look <= 5; look++) {
       if (cursor + look < wordsData.length) {
-        if (sim(wordsData[cursor + look].norm, word) >= 0.65) {
+        if (sim(wordsData[cursor + look].norm, word) >= 0.45) {
           matchedIdx = cursor + look;
           break;
         }
@@ -150,7 +150,7 @@ function startContinuousSpeech() {
     const last = e.results[e.results.length - 1];
     if (last.isFinal) matchWords(last[0].transcript);
   };
-  sr.onend = () => { if (isRec) sr.start(); };
+  sr.onend = () => { if (isRec) { try { sr.start(); } catch(e){} } };
   sr.start();
 }
 
