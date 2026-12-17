@@ -225,7 +225,7 @@
   </div>
 
 <script>
-const OFFLINE = {
+const SURAHS = {
   1: {
     name: "1. Аль-Фатиха (الفاتحة)",
     ayahs: [
@@ -236,6 +236,43 @@ const OFFLINE = {
       "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
       "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ",
       "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ"
+    ]
+  },
+  108: {
+    name: "108. Аль-Каусар (الكوثر)",
+    ayahs: [
+      "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
+      "فَصَلِّ لِرَبِّكَ وَانْحَرْ",
+      "إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ"
+    ]
+  },
+  109: {
+    name: "109. Аль-Кафирун (الكافرون)",
+    ayahs: [
+      "قُلْ يَا أَيُّهَا الْكَافِرُونَ",
+      "لَا أَعْبُدُ مَا تَعْبُدُونَ",
+      "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ",
+      "وَلَا أَنَا عَابِدٌ مَّا عَبَدتُّمْ",
+      "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ",
+      "لَكُمْ دِينُكُمْ وَلِيَ دِينِ"
+    ]
+  },
+  110: {
+    name: "110. Ан-Наср (النصر)",
+    ayahs: [
+      "إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ",
+      "وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا",
+      "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ إِنَّهُ كَانَ تَوَّابًا"
+    ]
+  },
+  111: {
+    name: "111. Аль-Масад (المسد)",
+    ayahs: [
+      "تَبَّتْ يَدَا أَبِي لَهَبٍ وَتَبَّ",
+      "مَا أَغْنَىٰ عَنْهُ مَالُهُ وَمَا كَسَبَ",
+      "سَيَصْلَىٰ نَارًا ذَاتَ لَهَبٍ",
+      "وَامْرَأَتُهُ حَمَّالَةَ الْحَطَبِ",
+      "فِي جِيدِهَا حَبْلٌ مِّن مَّسَدٍ"
     ]
   },
   112: {
@@ -270,15 +307,12 @@ const OFFLINE = {
   }
 };
 
-const API_HOST = "api.alquran.cloud";
-const GROQ_HOST = "https://groq.com";
-
-let ayahs = new Array();
+let ayahs = [];
 let idx = 0;
 let rec = false;
 let recog = null;
 let mRec = null;
-let chunks = new Array();
+let chunks = [];
 
 function norm(t) {
   return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
@@ -291,7 +325,7 @@ function sim(a, b) {
   let l = a.length > b.length ? a : b;
   let s = a.length > b.length ? b : a;
   if (!l.length) return 1;
-  let c = new Array();
+  let c = [];
   for (let i = 0; i <= l.length; i++) {
     let v = i;
     for (let j = 0; j <= s.length; j++) {
@@ -311,53 +345,27 @@ function sim(a, b) {
 function init() {
   document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
   const sSel = document.getElementById('surahSelect');
-  Object.keys(OFFLINE).forEach(k => sSel.add(new Option(OFFLINE[k].name, k)));
-  for (let i = 2; i <= 111; i++) {
-    sSel.add(new Option('Сура ' + i, i));
-  }
+  Object.keys(SURAHS).forEach(k => sSel.add(new Option(SURAHS[k].name, k)));
   loadSurah();
-  fetch("https://" + API_HOST + "/v1/surah").then(r => r.json()).then(d => {
-    const cur = sSel.value;
-    sSel.innerHTML = '';
-    d.data.forEach(s => sSel.add(new Option(s.number + '. ' + s.englishName + ' (' + s.name + ')', s.number)));
-    sSel.value = cur;
-  }).catch(() => {});
 }
 
-async function loadSurah() {
+function loadSurah() {
   const num = document.getElementById('surahSelect').value || 1;
-  const box = document.getElementById('ayahContainer');
-  if (OFFLINE[num]) {
-    ayahs = OFFLINE[num].ayahs.map((t, i) => ({ n: i + 1, t: t }));
-    fillAyahSelect();
-    return;
-  }
-  box.textContent = 'Загрузка...';
-  try {
-    const r = await fetch("https://" + API_HOST + "/v1/surah/" + num + "/quran-uthmani");
-    const d = await r.json();
-    ayahs = d.data.ayahs.map(a => ({ n: a.numberInSurah, t: a.text }));
-    fillAyahSelect();
-  } catch (e) {
-    box.textContent = 'Нет сети для загрузки этой суры. Выбери суру 1, 112, 113 или 114.';
-  }
-}
-
-function fillAyahSelect() {
+  ayahs = SURAHS[num].ayahs;
   const aSel = document.getElementById('ayahSelect');
   aSel.innerHTML = '';
-  ayahs.forEach((a, i) => aSel.add(new Option('Аят ' + a.n, i)));
+  ayahs.forEach((_, i) => aSel.add(new Option('Аят ' + (i + 1), i)));
   idx = 0;
   renderAyah();
 }
 
 function renderAyah() {
   idx = parseInt(document.getElementById('ayahSelect').value || 0);
-  const a = ayahs[idx];
-  if (!a) return;
+  const text = ayahs[idx];
+  if (!text) return;
   const hide = document.getElementById('hideMode').checked;
   const box = document.getElementById('ayahContainer');
   box.innerHTML = '';
-  a.t.split(' ').forEach(w => {
+  text.split(' ').forEach(w => {
     const sp = document.createElement('span');
     sp.textContent = w;
