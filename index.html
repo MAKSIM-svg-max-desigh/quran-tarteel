@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quran Check — Проверка чтения</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 18px; font-weight: 700; color: var(--accent); }
+    .settings-btn {
+      background: var(--card);
+      border: 1px solid #334155;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    select, input {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid #334155;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      width: 100%;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+    .ayah-box {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 24px 18px;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      direction: rtl;
+      border: 1px solid #334155;
+      margin-bottom: 14px;
+    }
+    .arabic-text {
+      font-family: 'Amiri Quran', serif;
+      font-size: 32px;
+      line-height: 2.1;
+      word-spacing: 6px;
+    }
+    .word {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .word.hidden-word {
+      color: transparent;
+      background: #334155;
+      user-select: none;
+    }
+    .word.correct {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.15);
+    }
+    .word.wrong {
+      color: #f87171;
+      background: rgba(239, 68, 68, 0.2);
+      text-decoration: underline wavy var(--danger);
+    }
+    .status-bar {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 38px;
+      margin-bottom: 12px;
+    }
+    .nav-btns {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .nav-btns button {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid #334155;
+      color: var(--text);
+      padding: 10px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    .mic-wrapper {
+      display: flex;
+      justify-content: center;
+      padding-bottom: 10px;
+    }
+    .mic-btn {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #064e3b;
+      font-size: 28px;
+      font-weight: bold;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+    .mic-btn.recording {
+      background: var(--danger);
+      color: white;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      70% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-content {
+      background: var(--card);
+      padding: 20px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .modal-content h3 { margin-bottom: 10px; font-size: 16px; }
+    .modal-content p { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+    .modal-content button {
+      margin-top: 12px;
+      width: 100%;
+      padding: 10px;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      color: #064e3b;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📖 Quran Check</h1>
+    <button class="settings-btn" onclick="openSettings()">⚙️ Точность (Groq AI)</button>
+  </header>
+
+  <div class="controls">
+    <select id="surahSelect" onchange="loadSurah()"></select>
+    <select id="ayahSelect" onchange="renderAyah()"></select>
+  </div>
+
+  <div class="toggle-row">
+    <span>🙈 Скрывать слова (проверка хифза)</span>
+    <input type="checkbox" id="hideMode" style="width: 20px; height: 20px;" onchange="renderAyah()">
+  </div>
+
+  <div class="ayah-box" onclick="revealHint()">
+    <div id="ayahContainer" class="arabic-text">Загрузка сур...</div>
+  </div>
+
+  <div id="statusBar" class="status-bar">Нажми на микрофон и читай аят</div>
+
+  <div class="nav-btns">
+    <button onclick="prevAyah()">⬅️ Пред. аят</button>
+    <button onclick="renderAyah()">🔄 Сброс</button>
+    <button onclick="nextAyah()">След. аят ➡️</button>
+  </div>
+
+  <div class="mic-wrapper">
+    <button id="micBtn" class="mic-btn" onclick="toggleRecording()">🎙️</button>
+  </div>
+
+  <div id="settingsModal" class="modal">
+    <div class="modal-content">
+      <h3>Настройка ИИ-распознавания (Groq)</h3>
+      <p>Без ключа работает встроенное распознавание телефона. Для максимальной точности Корана вставь бесплатный API-ключ Groq (Whisper Large v3).</p>
+      <input type="password" id="groqKeyInput" placeholder="gsk_..." />
+      <button onclick="saveSettings()">Сохранить</button>
+    </div>
+  </div>
+
+<script>
+  let ayahs = [];
+  let currentAyahIndex = 0;
+  let isRecording = false;
+  let recognition = null;
+  let mediaRecorder = null;
+  let audioChunks = [];
+
+  function normalizeArabic(text) {
+    return text
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[^\u0621-\u064A\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function similarity(s1, s2) {
+    if (s1 === s2) return 1.0;
+    const longer = s1.length > s2.length ? s1 : s2;
+    const shorter = s1.length > s2.length ? s2 : s1;
+    if (longer.length === 0) return 1.0;
+    const costs = [];
+    for (let i = 0; i <= longer.length; i++) {
+      let lastValue = i;
+      for (let j = 0; j <= shorter.length; j++) {
+        if (i === 0) costs[j] = j;
+        else if (j > 0) {
+          let newValue = costs[j - 1];
+          if (longer.charAt(i - 1) !== shorter.charAt(j - 1)) {
+            newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;
+          }
+          costs[j - 1] = lastValue;
+          lastValue = newValue;
+        }
+      }
+      if (i > 0) costs[shorter.length] = lastValue;
+    }
+    return (longer.length - costs[shorter.length]) / parseFloat(longer.length);
+  }
+
+  async function init() {
+    document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
+    const res = await fetch('https://alquran.cloud');
+    const data = await res.json();
+    const surahSelect = document.getElementById('surahSelect');
+    data.data.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.number;
+      opt.textContent = `${s.number}. ${s.englishName} (${s.name})`;
+      surahSelect.appendChild(opt);
+    });
+    loadSurah();
+  }
+
+  async function loadSurah() {
+    const surahNum = document.getElementById('surahSelect').value || 1;
+    document.getElementById('ayahContainer').textContent = 'Загрузка...';
+    const res = await fetch(`https://alquran.cloud{surahNum}/quran-uthmani`);
+    const data = await res.json();
+    ayahs = data.data.ayahs;
+    const ayahSelect = document.getElementById('ayahSelect');
+    ayahSelect.innerHTML = '';
+    ayahs.forEach((a, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = `Аят ${a.numberInSurah}`;
+      ayahSelect.appendChild(opt);
+    });
+    currentAyahIndex = 0;
+    renderAyah();
+  }
+
+  function renderAyah() {
+    currentAyahIndex = parseInt(document.getElementById('ayahSelect').value || 0);
+    const ayah = ayahs[currentAyahIndex];
+    if (!ayah) return;
+    const hideMode = document.getElementById('hideMode').checked;
+    const words = ayah.text.split(' ');
+    const container = document.getElementById('ayahContainer');
+    container.innerHTML = '';
+
+    words.forEach((word, index) => {
+      const span = document.createElement('span');
+      span.textContent = word;
+      span.className = 'word' + (hideMode ? ' hidden-word' : '');
+      span.dataset.index = index;
+      span.dataset.norm = normalizeArabic(word);
+      container.appendChild(span);
+      container.appendChild(document.createTextNode(' '));
+    });
+    document.getElementById('statusBar').textContent = 'Готов к чтению. Нажми на микрофон.';
+  }
+
+  function revealHint() {
+    const hidden = document.querySelector('.word.hidden-word');
+    if (hidden) hidden.classList.remove('hidden-word');
+  }
+
+  function checkSpokenText(spokenText) {
+    const spokenWords = normalizeArabic(spokenText).split(' ').filter(Boolean);
+    const wordSpans = Array.from(document.querySelectorAll('.word'));
+
+    wordSpans.forEach((span, idx) => {
+      const targetNorm = span.dataset.norm;
+      if (!targetNorm) {
