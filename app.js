@@ -3,7 +3,7 @@ const P = "https:" + SL + SL;
 const A1 = P + "api.alquran.cloud" + SL + "v1";
 const GU = P + "api." + "groq.com" + SL + "openai" + SL + "v1" + SL + "audio" + SL + "transcriptions";
 
-let curSurah = 1, wordsData = new Array(), cursor = 0, isRec = false, sr = null, mr = null, ch = new Array(), mistakes = new Array();
+let curSurah = 1, surahName = '', totalAyahs = 0, wordsData = new Array(), cursor = 0, isRec = false, sr = null, stream = null, loopTimer = null, mistakes = new Array();
 const $ = id => document.getElementById(id);
 
 function norm(t, keepHarakat) {
@@ -38,6 +38,15 @@ function sim(a, b) {
   return (l.length - c[s.length]) / l.length;
 }
 
+function updateCursorUI() {
+  document.querySelectorAll('.w.cur').forEach(el => el.classList.remove('cur'));
+  if (wordsData[cursor]) {
+    wordsData[cursor].el.classList.add('cur');
+    wordsData[cursor].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('subInfo').textContent = 'Аят ' + wordsData[cursor].ayah + ' из ' + totalAyahs + ' • ' + surahName;
+  }
+}
+
 async function loadSurah(num, autoText) {
   curSurah = parseInt(num);
   $('sSel').value = curSurah;
@@ -45,7 +54,8 @@ async function loadSurah(num, autoText) {
   const r = await fetch(A1 + SL + "surah" + SL + curSurah + SL + "quran-uthmani");
   const d = await r.json();
   const ayahs = d.data.ayahs;
-  $('subInfo').textContent = d.data.englishName + ' • ' + ayahs.length + ' аятов';
+  surahName = d.data.englishName;
+  totalAyahs = ayahs.length;
   $('mushaf').innerHTML = '';
   wordsData = new Array();
   cursor = 0;
@@ -66,6 +76,8 @@ async function loadSurah(num, autoText) {
       const sp = document.createElement('span');
       sp.textContent = w + ' ';
       sp.className = 'w';
+      const idx = wordsData.length;
+      sp.onclick = () => { cursor = idx; updateCursorUI(); };
       $('mushaf').appendChild(sp);
       wordsData.push({ el: sp, plain: norm(w, false), harakat: norm(w, true), orig: w, ayah: a.numberInSurah });
     });
@@ -75,12 +87,13 @@ async function loadSurah(num, autoText) {
     $('mushaf').appendChild(numSp);
   });
 
+  updateCursorUI();
   if (autoText) matchWords(autoText, true);
 }
 async function autoFindSurah(spoken) {
   const clean = norm(spoken, false);
   if (clean.length < 5) return false;
-  $('toast').textContent = 'Ищу суру по голосу: ' + spoken;
+  $('toast').textContent = 'Ищу суру: ' + spoken;
   try {
     const q = encodeURIComponent(clean.split(' ').slice(0, 4).join(' '));
     const r = await fetch(A1 + SL + "search" + SL + q + SL + "all" + SL + "quran-simple-clean");
@@ -97,7 +110,7 @@ async function autoFindSurah(spoken) {
 }
 
 async function matchWords(spoken, checkHarakat) {
-  $('toast').textContent = 'Услышано: ' + spoken;
+  $('toast').textContent = 'Аят ' + (wordsData[cursor]?.ayah || 1) + ' • ' + spoken;
   const sw = norm(spoken, checkHarakat).split(' ').filter(Boolean);
   if (!sw.length) return;
 
@@ -110,7 +123,7 @@ async function matchWords(spoken, checkHarakat) {
     }
   }
 
-  const threshold = checkHarakat ? 0.80 : 0.45;
+  const threshold = checkHarakat ? 0.78 : 0.45;
   sw.forEach(word => {
     if (cursor >= wordsData.length) return;
     let matchedIdx = -1;
@@ -129,8 +142,8 @@ async function matchWords(spoken, checkHarakat) {
       }
       wordsData[matchedIdx].el.classList.add('ok');
       wordsData[matchedIdx].el.classList.remove('err');
-      wordsData[matchedIdx].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       cursor = matchedIdx + 1;
+      updateCursorUI();
     }
   });
 }
@@ -142,50 +155,54 @@ function markError(item) {
   $('errCnt').textContent = mistakes.length;
 }
 
-function startContinuousSpeech() {
-  const API = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!API) { $('toast').textContent = 'Открой в Chrome или добавь ключ Groq'; return; }
-  isRec = true;
-  $('mBtn').classList.add('rec');
-  sr = new API();
-  sr.lang = 'ar-SA';
-  sr.continuous = true;
-  sr.interimResults = false;
-  sr.onresult = e => {
-    const last = e.results[e.results.length - 1];
-    if (last.isFinal) matchWords(last[0].transcript, false);
-  };
-  sr.onend = () => { if (isRec) { try { sr.start(); } catch(e){} } };
-  sr.start();
-}
-
-async function toggleGroq(key) {
-  if (isRec && mr) { isRec = false; mr.stop(); return; }
-  const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-  mr = new MediaRecorder(st); ch = new Array();
-  mr.ondataavailable = e => ch.push(e.data);
+function recordChunk(key) {
+  if (!isRec || !stream) return;
+  const mr = new MediaRecorder(stream);
+  const ch = new Array();
+  mr.ondataavailable = e => { if (e.data.size > 0) ch.push(e.data); };
   mr.onstop = async () => {
-    $('mBtn').classList.remove('rec');
-    $('toast').textContent = 'ИИ проверяет огласовки...';
+    if (ch.length === 0) return;
     const fd = new FormData();
     fd.append('file', new Blob(ch, { type: 'audio/webm' }), 'a.webm');
     fd.append('model', 'whisper-large-v3');
     fd.append('language', 'ar');
-    fd.append('prompt', 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ' + wordsData.slice(cursor, cursor + 15).map(w => w.orig).join(' '));
-    const r = await fetch(GU, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key }, body: fd });
-    const d = await r.json();
-    if (d.text) await matchWords(d.text, true);
-    st.getTracks().forEach(t => t.stop());
+    fd.append('prompt', 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ' + wordsData.slice(cursor, cursor + 12).map(w => w.orig).join(' '));
+    try {
+      const r = await fetch(GU, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key }, body: fd });
+      const d = await r.json();
+      if (d.text) await matchWords(d.text, true);
+    } catch (e) {}
   };
-  mr.start(); isRec = true; $('mBtn').classList.add('rec');
-  $('toast').textContent = 'Запись (проверка харакатов)... Нажми снова';
+  mr.start();
+  setTimeout(() => {
+    if (mr.state === 'recording') mr.stop();
+    if (isRec) recordChunk(key);
+  }, 1250);
+}
+
+async function startLiveGroq(key) {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    isRec = true;
+    $('mBtn').classList.add('rec');
+    $('toast').textContent = 'Слушаю на ходу... Читай аят';
+    recordChunk(key);
+  } catch (e) {
+    $('toast').textContent = 'Разреши доступ к микрофону';
+  }
+}
+
+function stopLiveGroq() {
+  isRec = false;
+  $('mBtn').classList.remove('rec');
+  $('toast').textContent = 'Пауза';
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
 }
 
 $('mBtn').onclick = () => {
   const k = localStorage.getItem('gk');
-  if (k) { toggleGroq(k); return; }
-  if (isRec) { isRec = false; if (sr) sr.stop(); $('mBtn').classList.remove('rec'); $('toast').textContent = 'Пауза'; }
-  else { $('toast').textContent = 'Слушаю... Читай любую суру'; startContinuousSpeech(); }
+  if (isRec) stopLiveGroq();
+  else startLiveGroq(k);
 };
 $('eyeBtn').onclick = () => {
   $('mushaf').classList.toggle('blind');
