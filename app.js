@@ -3,7 +3,7 @@ const P = "https:" + SL + SL;
 const A1 = P + "api.alquran.cloud" + SL + "v1";
 const GU = P + "api." + "groq.com" + SL + "openai" + SL + "v1" + SL + "audio" + SL + "transcriptions";
 
-let curSurah = 1, surahName = '', totalAyahs = 0, wordsData = new Array(), cursor = 0, isRec = false, sr = null, stream = null, loopTimer = null, mistakes = new Array();
+let curSurah = 1, surahName = '', totalAyahs = 0, wordsData = new Array(), cursor = 0, isRec = false, sr = null, stream = null, mistakes = new Array();
 const $ = id => document.getElementById(id);
 
 function norm(t, keepHarakat) {
@@ -88,7 +88,7 @@ async function loadSurah(num, autoText) {
   });
 
   updateCursorUI();
-  if (autoText) matchWords(autoText, true);
+  if (autoText) matchWords(autoText, false);
 }
 async function autoFindSurah(spoken) {
   const clean = norm(spoken, false);
@@ -109,13 +109,13 @@ async function autoFindSurah(spoken) {
   return false;
 }
 
-async function matchWords(spoken, checkHarakat) {
+async function matchWords(spoken, strictAI) {
   $('toast').textContent = 'Аят ' + (wordsData[cursor]?.ayah || 1) + ' • ' + spoken;
-  const sw = norm(spoken, checkHarakat).split(' ').filter(Boolean);
-  if (!sw.length) return;
+  const swPlain = norm(spoken, false).split(' ').filter(Boolean);
+  const swHarakat = norm(spoken, true).split(' ').filter(Boolean);
+  if (!swPlain.length) return;
 
-  if (cursor === 0 && wordsData.length > 0) {
-    const swPlain = norm(spoken, false).split(' ').filter(Boolean);
+  if (cursor === 0 && wordsData.length > 0 && !strictAI) {
     const firstMatch = wordsData.slice(0, 15).some(w => swPlain.some(s => sim(w.plain, s) >= 0.65));
     if (!firstMatch) {
       const switched = await autoFindSurah(spoken);
@@ -123,27 +123,32 @@ async function matchWords(spoken, checkHarakat) {
     }
   }
 
-  const threshold = checkHarakat ? 0.78 : 0.45;
-  sw.forEach(word => {
+  swPlain.forEach((wordPlain, i) => {
     if (cursor >= wordsData.length) return;
+    const searchFrom = strictAI ? Math.max(0, cursor - 6) : cursor;
+    const searchTo = strictAI ? cursor + 2 : Math.min(wordsData.length - 1, cursor + 6);
+
     let matchedIdx = -1;
-    for (let look = 0; look <= 5; look++) {
-      if (cursor + look < wordsData.length) {
-        const target = checkHarakat ? wordsData[cursor + look].harakat : wordsData[cursor + look].plain;
-        if (sim(target, word) >= threshold) {
-          matchedIdx = cursor + look;
-          break;
-        }
+    for (let j = searchFrom; j <= searchTo; j++) {
+      if (sim(wordsData[j].plain, wordPlain) >= 0.55) {
+        matchedIdx = j;
+        break;
       }
     }
+
     if (matchedIdx !== -1) {
-      for (let k = cursor; k < matchedIdx; k++) {
-        markError(wordsData[k]);
+      if (!strictAI) {
+        for (let k = cursor; k < matchedIdx; k++) markError(wordsData[k]);
+        wordsData[matchedIdx].el.classList.add('ok');
+        wordsData[matchedIdx].el.classList.remove('err');
+        cursor = matchedIdx + 1;
+        updateCursorUI();
+      } else if (swHarakat[i] && /[\u064B-\u0652]/.test(swHarakat[i])) {
+        if (sim(wordsData[matchedIdx].harakat, swHarakat[i]) < 0.78) {
+          wordsData[matchedIdx].el.classList.remove('ok');
+          markError(wordsData[matchedIdx]);
+        }
       }
-      wordsData[matchedIdx].el.classList.add('ok');
-      wordsData[matchedIdx].el.classList.remove('err');
-      cursor = matchedIdx + 1;
-      updateCursorUI();
     }
   });
 }
@@ -166,7 +171,6 @@ function recordChunk(key) {
     fd.append('file', new Blob(ch, { type: 'audio/webm' }), 'a.webm');
     fd.append('model', 'whisper-large-v3');
     fd.append('language', 'ar');
-    fd.append('prompt', 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ' + wordsData.slice(cursor, cursor + 12).map(w => w.orig).join(' '));
     try {
       const r = await fetch(GU, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key }, body: fd });
       const d = await r.json();
@@ -177,37 +181,47 @@ function recordChunk(key) {
   setTimeout(() => {
     if (mr.state === 'recording') mr.stop();
     if (isRec) recordChunk(key);
-  }, 1250);
+  }, 3500);
 }
 
-async function startLiveGroq(key) {
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    isRec = true;
-    $('mBtn').classList.add('rec');
-    $('toast').textContent = 'Слушаю на ходу... Читай аят';
-    recordChunk(key);
-  } catch (e) {
-    $('toast').textContent = 'Разреши доступ к микрофону';
+async function startHybridRec() {
+  isRec = true;
+  $('mBtn').classList.add('rec');
+  $('toast').textContent = 'Слушаю... Читай аят';
+
+  const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (API) {
+    sr = new API();
+    sr.lang = 'ar-SA';
+    sr.continuous = true;
+    sr.interimResults = true;
+    sr.onresult = e => {
+      const last = e.results[e.results.length - 1];
+      matchWords(last[0].transcript, false);
+    };
+    sr.onend = () => { if (isRec) { try { sr.start(); } catch(e){} } };
+    try { sr.start(); } catch(e){}
+  }
+
+  const key = localStorage.getItem('gk');
+  if (key) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordChunk(key);
+    } catch (e) {}
   }
 }
 
-function stopLiveGroq() {
+function stopHybridRec() {
   isRec = false;
   $('mBtn').classList.remove('rec');
   $('toast').textContent = 'Пауза';
+  if (sr) { try { sr.stop(); } catch(e){} }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
 }
 
-$('mBtn').onclick = () => {
-  const k = localStorage.getItem('gk');
-  if (isRec) stopLiveGroq();
-  else startLiveGroq(k);
-};
-$('eyeBtn').onclick = () => {
-  $('mushaf').classList.toggle('blind');
-  $('eyeBtn').classList.toggle('active');
-};
+$('mBtn').onclick = () => { if (isRec) stopHybridRec(); else startHybridRec(); };
+$('eyeBtn').onclick = () => { $('mushaf').classList.toggle('blind'); $('eyeBtn').classList.toggle('active'); };
 $('rstBtn').onclick = () => { mistakes = new Array(); $('errCnt').textContent = '0'; loadSurah(curSurah); };
 $('sSel').onchange = () => loadSurah($('sSel').value);
 $('setBtn').onclick = () => { $('setMod').style.display = 'flex'; };
