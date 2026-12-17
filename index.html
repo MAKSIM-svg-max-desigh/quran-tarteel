@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Quran Check — Мусхаф</title>
+<link rel="manifest" href="manifest.json">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,sans-serif;background:#faf9f6;color:#1e293b;display:flex;flex-direction:column;height:100vh;overflow:hidden}
@@ -68,6 +69,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:10p
 <div id="errList" style="margin:10px 0"></div>
 <button id="closeErrBtn">Закрыть</button>
 </div></div>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
 <script src="app.js?v=4"></script>
 </body>
 </html>
