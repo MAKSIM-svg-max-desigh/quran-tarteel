@@ -9,7 +9,9 @@ const $ = id => document.getElementById(id);
 function norm(t) {
   return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'')
     .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
-    .replace(/[^\u0621-\u064A\s]/g,'').replace(/\s+/g,' ').trim();
+    .replace(/[^\u0621-\u064A\s]/g,'')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/\s+/g,' ').trim();
 }
 
 function sim(a, b) {
@@ -123,9 +125,6 @@ async function matchWords(spoken) {
       wordsData[matchedIdx].el.classList.remove('err');
       wordsData[matchedIdx].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       cursor = matchedIdx + 1;
-    } else {
-      markError(wordsData[cursor]);
-      cursor++;
     }
   });
 }
