@@ -1,337 +1,196 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Quran Check — Проверка чтения</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-      padding: 16px;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-    h1 { font-size: 18px; font-weight: 700; color: var(--accent); }
-    .settings-btn {
-      background: var(--card);
-      border: 1px solid #334155;
-      color: var(--text);
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    select, input {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid #334155;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 14px;
-      width: 100%;
-    }
-    .toggle-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--card);
-      padding: 10px 14px;
-      border-radius: 12px;
-      margin-bottom: 14px;
-      font-size: 14px;
-    }
-    .ayah-box {
-      background: var(--card);
-      border-radius: 18px;
-      padding: 24px 18px;
-      flex-grow: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      direction: rtl;
-      border: 1px solid #334155;
-      margin-bottom: 14px;
-    }
-    .arabic-text {
-      font-family: 'Traditional Arabic', 'Scheherazade New', 'Amiri', serif;
-      font-size: 34px;
-      line-height: 2.1;
-      word-spacing: 6px;
-    }
-    .word {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 8px;
-      transition: all 0.2s;
-    }
-    .word.hidden-word {
-      color: transparent;
-      background: #334155;
-      user-select: none;
-    }
-    .word.correct {
-      color: #34d399;
-      background: rgba(16, 185, 129, 0.15);
-    }
-    .word.wrong {
-      color: #f87171;
-      background: rgba(239, 68, 68, 0.2);
-      text-decoration: underline wavy var(--danger);
-    }
-    .status-bar {
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 38px;
-      margin-bottom: 12px;
-    }
-    .nav-btns {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .nav-btns button {
-      flex: 1;
-      background: var(--card);
-      border: 1px solid #334155;
-      color: var(--text);
-      padding: 10px;
-      border-radius: 12px;
-      font-size: 14px;
-    }
-    .mic-wrapper {
-      display: flex;
-      justify-content: center;
-      padding-bottom: 10px;
-    }
-    .mic-btn {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      border: none;
-      background: var(--accent);
-      color: #064e3b;
-      font-size: 28px;
-      font-weight: bold;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
-      cursor: pointer;
-      transition: transform 0.15s, background 0.2s;
-    }
-    .mic-btn.recording {
-      background: var(--danger);
-      color: white;
-      animation: pulse 1.2s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-      70% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.75);
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-      z-index: 50;
-    }
-    .modal-content {
-      background: var(--card);
-      padding: 20px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 400px;
-    }
-    .modal-content h3 { margin-bottom: 10px; font-size: 16px; }
-    .modal-content p { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
-    .modal-content button {
-      margin-top: 12px;
-      width: 100%;
-      padding: 10px;
-      background: var(--accent);
-      border: none;
-      border-radius: 10px;
-      font-weight: 600;
-      color: #064e3b;
-    }
-  </style>
-</head>
-<body>
-
-  <header>
-    <h1>📖 Quran Check</h1>
-    <button class="settings-btn" onclick="openSettings()">⚙️ Точность (Groq AI)</button>
-  </header>
-
-  <div class="controls">
-    <select id="surahSelect" onchange="loadSurah()"></select>
-    <select id="ayahSelect" onchange="renderAyah()"></select>
-  </div>
-
-  <div class="toggle-row">
-    <span>🙈 Скрывать слова (проверка хифза)</span>
-    <input type="checkbox" id="hideMode" style="width: 20px; height: 20px;" onchange="renderAyah()">
-  </div>
-
-  <div class="ayah-box" onclick="revealHint()">
-    <div id="ayahContainer" class="arabic-text">Загрузка сур...</div>
-  </div>
-
-  <div id="statusBar" class="status-bar">Нажми на микрофон и читай аят</div>
-
-  <div class="nav-btns">
-    <button onclick="prevAyah()">⬅️ Пред. аят</button>
-    <button onclick="renderAyah()">🔄 Сброс</button>
-    <button onclick="nextAyah()">След. аят ➡️</button>
-  </div>
-
-  <div class="mic-wrapper">
-    <button id="micBtn" class="mic-btn" onclick="toggleRecording()">🎙️</button>
-  </div>
-
-  <div id="settingsModal" class="modal">
-    <div class="modal-content">
-      <h3>Настройка ИИ-распознавания (Groq)</h3>
-      <p>Без ключа работает встроенное распознавание телефона. Для максимальной точности Корана вставь бесплатный API-ключ Groq (Whisper Large v3).</p>
-      <input type="password" id="groqKeyInput" placeholder="gsk_..." />
-      <button onclick="saveSettings()">Сохранить</button>
-    </div>
-  </div>
-
 <script>
-  const API_QURAN = ['https://api.', 'alquran.cloud', '/v1'].join('');
-  const API_GROQ = ['https://api.', 'groq.com', '/openai/v1/audio/transcriptions'].join('');
+const U1 = 'https://' + 'api.alquran.cloud/v1';
+const U2 = 'https://' + 'cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/chapters/ru';
+const U_GROQ = 'https://' + 'https://groq.com';
 
-  let ayahs = [];
-  let currentAyahIndex = 0;
-  let isRecording = false;
-  let recognition = null;
-  let mediaRecorder = null;
-  let audioChunks = [];
+let ayahs = [], idx = 0, rec = false, recog = null, mRec = null, chunks = [];
 
-  function normalizeArabic(text) {
-    return text
-      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-      .replace(/[أإآٱ]/g, 'ا')
-      .replace(/ة/g, 'ه')
-      .replace(/ى/g, 'ي')
-      .replace(/[^\u0621-\u064A\s]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
+function norm(t) {
+  return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, '').replace(/\s+/g, ' ').trim();
+}
 
-  function similarity(s1, s2) {
-    if (s1 === s2) return 1.0;
-    const longer = s1.length > s2.length ? s1 : s2;
-    const shorter = s1.length > s2.length ? s2 : s1;
-    if (longer.length === 0) return 1.0;
-    const costs = [];
-    for (let i = 0; i <= longer.length; i++) {
-      let lastValue = i;
-      for (let j = 0; j <= shorter.length; j++) {
-        if (i === 0) costs[j] = j;
-        else if (j > 0) {
-          let newValue = costs[j - 1];
-          if (longer.charAt(i - 1) !== shorter.charAt(j - 1)) {
-            newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;
-          }
-          costs[j - 1] = lastValue;
-          lastValue = newValue;
-        }
+function sim(a, b) {
+  if (a === b) return 1;
+  let l = a.length > b.length ? a : b, s = a.length > b.length ? b : a;
+  if (!l.length) return 1;
+  let c = [];
+  for (let i = 0; i <= l.length; i++) {
+    let v = i;
+    for (let j = 0; j <= s.length; j++) {
+      if (i === 0) c[j] = j;
+      else if (j > 0) {
+        let nv = c[j - 1];
+        if (l[i - 1] !== s[j - 1]) nv = Math.min(nv, v, c[j]) + 1;
+        c[j - 1] = v; v = nv;
       }
-      if (i > 0) costs[shorter.length] = lastValue;
     }
-    return (longer.length - costs[shorter.length]) / parseFloat(longer.length);
+    if (i > 0) c[s.length] = v;
   }
+  return (l.length - c[s.length]) / l.length;
+}
 
-  async function init() {
-    document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
+async function init() {
+  document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
+  const sSel = document.getElementById('surahSelect');
+  try {
+    const r = await fetch(U1 + '/surah');
+    const d = await r.json();
+    d.data.forEach(s => sSel.add(new Option(s.number + '. ' + s.englishName + ' (' + s.name + ')', s.number)));
+  } catch (e) {
+    for (let i = 1; i <= 114; i++) sSel.add(new Option('Сура ' + i, i));
+  }
+  loadSurah();
+}
+
+async function loadSurah() {
+  const num = document.getElementById('surahSelect').value || 1;
+  const box = document.getElementById('ayahContainer');
+  box.textContent = 'Загрузка...';
+  try {
+    const r = await fetch(U1 + '/surah/' + num + '/quran-uthmani');
+    const d = await r.json();
+    ayahs = d.data.ayahs.map(a => ({ n: a.numberInSurah, t: a.text }));
+  } catch (e) {
     try {
-      const res = await fetch(API_QURAN + '/surah');
-      const data = await res.json();
-      const surahSelect = document.getElementById('surahSelect');
-      data.data.forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.number;
-        opt.textContent = `${s.number}. ${s.englishName} (${s.name})`;
-        surahSelect.appendChild(opt);
-      });
-      loadSurah();
-    } catch (e) {
-      document.getElementById('ayahContainer').textContent = 'Ошибка загрузки. Проверь интернет.';
+      const r2 = await fetch(U2 + '/' + num + '.json');
+      const d2 = await r2.json();
+      ayahs = d2.verses.map(v => ({ n: v.id, t: v.text }));
+    } catch (e2) {
+      box.textContent = 'Ошибка сети. Проверь интернет или VPN.';
+      return;
     }
   }
+  const aSel = document.getElementById('ayahSelect');
+  aSel.innerHTML = '';
+  ayahs.forEach((a, i) => aSel.add(new Option('Аят ' + a.n, i)));
+  idx = 0;
+  renderAyah();
+}
 
-  async function loadSurah() {
-    const surahNum = document.getElementById('surahSelect').value || 1;
-    document.getElementById('ayahContainer').textContent = 'Загрузка...';
-    try {
-      const res = await fetch(`${API_QURAN}/surah/${surahNum}/quran-uthmani`);
-      const data = await res.json();
-      ayahs = data.data.ayahs;
-      const ayahSelect = document.getElementById('ayahSelect');
-      ayahSelect.innerHTML = '';
-      ayahs.forEach((a, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = `Аят ${a.numberInSurah}`;
-        ayahSelect.appendChild(opt);
-      });
-      currentAyahIndex = 0;
-      renderAyah();
-    } catch (e) {
-      document.getElementById('ayahContainer').textContent = 'Не удалось загрузить суру.';
+function renderAyah() {
+  idx = parseInt(document.getElementById('ayahSelect').value || 0);
+  const a = ayahs[idx];
+  if (!a) return;
+  const hide = document.getElementById('hideMode').checked;
+  const box = document.getElementById('ayahContainer');
+  box.innerHTML = '';
+  a.t.split(' ').forEach(w => {
+    const sp = document.createElement('span');
+    sp.textContent = w;
+    sp.className = 'word' + (hide ? ' hidden-word' : '');
+    sp.dataset.norm = norm(w);
+    box.appendChild(sp);
+    box.appendChild(document.createTextNode(' '));
+  });
+  document.getElementById('statusBar').textContent = 'Готов к чтению. Нажми на микрофон.';
+}
+
+function revealHint() {
+  const h = document.querySelector('.word.hidden-word');
+  if (h) h.classList.remove('hidden-word');
+}
+
+function checkText(txt) {
+  const sw = norm(txt).split(' ').filter(Boolean);
+  document.querySelectorAll('.word').forEach((sp, i) => {
+    const tn = sp.dataset.norm;
+    sp.classList.remove('hidden-word');
+    if (!tn) return;
+    let best = 0;
+    for (let o = -1; o <= 2; o++) {
+      if (sw[i + o]) best = Math.max(best, sim(tn, sw[i + o]));
     }
+    if (best >= 0.7) { sp.classList.add('correct'); sp.classList.remove('wrong'); }
+    else if (sw[i]) { sp.classList.add('wrong'); sp.classList.remove('correct'); }
+  });
+  document.getElementById('statusBar').innerHTML = 'Услышано: <b>' + txt + '</b>';
+}
+
+function toggleRecording() {
+  const key = localStorage.getItem('groq_api_key');
+  if (key) runGroq(key);
+  else runBrowser();
+}
+
+function runBrowser() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('statusBar').textContent = 'Браузер не поддерживает голос. Добавь ключ Groq в настройках.';
+    return;
   }
+  if (rec && recog) { recog.stop(); return; }
+  recog = new SR();
+  recog.lang = 'ar-SA';
+  recog.continuous = true;
+  recog.interimResults = true;
+  recog.onstart = () => {
+    rec = true;
+    document.getElementById('micBtn').classList.add('recording');
+    document.getElementById('statusBar').textContent = 'Слушаю... Читай аят вслух';
+  };
+  recog.onresult = (e) => {
+    let t = '';
+    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' ';
+    checkText(t.trim());
+  };
+  recog.onerror = (e) => {
+    document.getElementById('statusBar').textContent = 'Ошибка микрофона: ' + e.error;
+  };
+  recog.onend = () => {
+    rec = false;
+    document.getElementById('micBtn').classList.remove('recording');
+  };
+  recog.start();
+}
 
-  function renderAyah() {
-    currentAyahIndex = parseInt(document.getElementById('ayahSelect').value || 0);
-    const ayah = ayahs[currentAyahIndex];
-    if (!ayah) return;
-    const hideMode = document.getElementById('hideMode').checked;
-    const words = ayah.text.split(' ');
-    const container = document.getElementById('ayahContainer');
-    container.innerHTML = '';
-
-    words.forEach((word, index) => {
-      const span = document.createElement('span');
-      span.textContent = word;
-      span.className = 'word' + (hideMode ? ' hidden-word' : '');
-      span.dataset.index = index;
-      span.dataset.norm = normalizeArabic(word);
-      container.appendChild(span);
-      container.appendChild(document.createTextNode(' '));
-    });
-    document.getElementById('statusBar').textContent = 'Готов к чтению. Нажми на микрофон.';
+async function runGroq(key) {
+  if (rec && mRec) { mRec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mRec = new MediaRecorder(stream);
+    chunks = [];
+    mRec.ondataavailable = e => chunks.push(e.data);
+    mRec.onstop = async () => {
+      rec = false;
+      document.getElementById('micBtn').classList.remove('recording');
+      document.getElementById('statusBar').textContent = 'ИИ проверяет чтение...';
+      const fd = new FormData();
+      fd.append('file', new Blob(chunks, { type: 'audio/webm' }), 'rec.webm');
+      fd.append('model', 'whisper-large-v3');
+      fd.append('language', 'ar');
+      fd.append('prompt', ayahs[idx]?.t || '');
+      try {
+        const r = await fetch(U_GROQ, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key }, body: fd });
+        const d = await r.json();
+        if (d.text) checkText(d.text);
+        else document.getElementById('statusBar').textContent = 'Ошибка Groq: ' + (d.error?.message || 'сбой');
+      } catch (err) {
+        document.getElementById('statusBar').textContent = 'Ошибка сети при отправке голоса';
+      }
+      stream.getTracks().forEach(t => t.stop());
+    };
+    mRec.start();
+    rec = true;
+    document.getElementById('micBtn').classList.add('recording');
+    document.getElementById('statusBar').textContent = 'Запись... Нажми снова, когда закончишь аят';
+  } catch (err) {
+    document.getElementById('statusBar').textContent = 'Разреши доступ к микрофону в настройках браузера';
   }
+}
 
-  function revealHint() {
+function prevAyah() { if (idx > 0) { document.getElementById('ayahSelect').value = idx - 1; renderAyah(); } }
+function nextAyah() { if (idx < ayahs.length - 1) { document.getElementById('ayahSelect').value = idx + 1; renderAyah(); } }
+function openSettings() { document.getElementById('settingsModal').style.display = 'flex'; }
+function saveSettings() {
+  const k = document.getElementById('groqKeyInput').value.trim();
+  localStorage.setItem('groq_api_key', k);
+  document.getElementById('settingsModal').style.display = 'none';
+  document.getElementById('statusBar').textContent = k ? 'Включен ИИ-режим (Groq)' : 'Включен режим браузера';
+}
+
+init();
+</script>
+</body>
+</html>
