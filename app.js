@@ -125,12 +125,12 @@ async function matchWords(spoken, strictAI) {
 
   swPlain.forEach((wordPlain, i) => {
     if (cursor >= wordsData.length) return;
-    const searchFrom = strictAI ? Math.max(0, cursor - 6) : cursor;
-    const searchTo = strictAI ? cursor + 2 : Math.min(wordsData.length - 1, cursor + 6);
+    const searchFrom = strictAI ? Math.max(0, cursor - 6) : Math.max(0, cursor - 1);
+    const searchTo = strictAI ? cursor + 3 : Math.min(wordsData.length - 1, cursor + 5);
 
     let matchedIdx = -1;
     for (let j = searchFrom; j <= searchTo; j++) {
-      if (sim(wordsData[j].plain, wordPlain) >= 0.55) {
+      if (sim(wordsData[j].plain, wordPlain) >= 0.45) {
         matchedIdx = j;
         break;
       }
@@ -138,17 +138,20 @@ async function matchWords(spoken, strictAI) {
 
     if (matchedIdx !== -1) {
       if (!strictAI) {
-        for (let k = cursor; k < matchedIdx; k++) markError(wordsData[k]);
-        wordsData[matchedIdx].el.classList.add('ok');
-        wordsData[matchedIdx].el.classList.remove('err');
+        for (let k = cursor; k <= matchedIdx; k++) {
+          wordsData[k].el.classList.add('ok');
+          wordsData[k].el.classList.remove('err');
+        }
         cursor = matchedIdx + 1;
         updateCursorUI();
       } else if (swHarakat[i] && /[\u064B-\u0652]/.test(swHarakat[i])) {
-        if (sim(wordsData[matchedIdx].harakat, swHarakat[i]) < 0.78) {
+        if (sim(wordsData[matchedIdx].harakat, swHarakat[i]) < 0.72) {
           wordsData[matchedIdx].el.classList.remove('ok');
           markError(wordsData[matchedIdx]);
         }
       }
+    } else if (!strictAI && wordPlain.length >= 3) {
+      markError(wordsData[cursor]);
     }
   });
 }
@@ -194,10 +197,10 @@ async function startHybridRec() {
     sr = new API();
     sr.lang = 'ar-SA';
     sr.continuous = true;
-    sr.interimResults = true;
+    sr.interimResults = false;
     sr.onresult = e => {
       const last = e.results[e.results.length - 1];
-      matchWords(last[0].transcript, false);
+      if (last.isFinal) matchWords(last[0].transcript, false);
     };
     sr.onend = () => { if (isRec) { try { sr.start(); } catch(e){} } };
     try { sr.start(); } catch(e){}
