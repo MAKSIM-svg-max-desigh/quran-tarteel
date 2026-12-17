@@ -1,371 +1,174 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Quran Check</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-      padding: 16px;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-    h1 { font-size: 18px; font-weight: 700; color: var(--accent); }
-    .settings-btn {
-      background: var(--card);
-      border: 1px solid #334155;
-      color: var(--text);
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-    }
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    select, input {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid #334155;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 14px;
-      width: 100%;
-    }
-    .toggle-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--card);
-      padding: 10px 14px;
-      border-radius: 12px;
-      margin-bottom: 14px;
-      font-size: 14px;
-    }
-    .ayah-box {
-      background: var(--card);
-      border-radius: 18px;
-      padding: 24px 18px;
-      flex-grow: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      direction: rtl;
-      border: 1px solid #334155;
-      margin-bottom: 14px;
-    }
-    .arabic-text {
-      font-family: 'Traditional Arabic', 'Amiri', serif;
-      font-size: 34px;
-      line-height: 2.1;
-      word-spacing: 6px;
-    }
-    .word {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 8px;
-      transition: all 0.2s;
-    }
-    .word.hidden-word {
-      color: transparent;
-      background: #334155;
-      user-select: none;
-    }
-    .word.correct {
-      color: #34d399;
-      background: rgba(16, 185, 129, 0.15);
-    }
-    .word.wrong {
-      color: #f87171;
-      background: rgba(239, 68, 68, 0.2);
-      text-decoration: underline wavy var(--danger);
-    }
-    .status-bar {
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 38px;
-      margin-bottom: 12px;
-    }
-    .nav-btns {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .nav-btns button {
-      flex: 1;
-      background: var(--card);
-      border: 1px solid #334155;
-      color: var(--text);
-      padding: 10px;
-      border-radius: 12px;
-      font-size: 14px;
-    }
-    .mic-wrapper {
-      display: flex;
-      justify-content: center;
-      padding-bottom: 10px;
-    }
-    .mic-btn {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      border: none;
-      background: var(--accent);
-      color: #064e3b;
-      font-size: 28px;
-      font-weight: bold;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
-    }
-    .mic-btn.recording {
-      background: var(--danger);
-      color: white;
-      animation: pulse 1.2s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-      70% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.75);
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-      z-index: 50;
-    }
-    .modal-content {
-      background: var(--card);
-      padding: 20px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 400px;
-    }
-    .modal-content h3 { margin-bottom: 10px; font-size: 16px; }
-    .modal-content p { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
-    .modal-content button {
-      margin-top: 12px;
-      width: 100%;
-      padding: 10px;
-      background: var(--accent);
-      border: none;
-      border-radius: 10px;
-      font-weight: 600;
-      color: #064e3b;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Quran Check</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:18px;color:#10b981}
+.btn-s{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 12px;border-radius:10px;font-size:13px}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
+select,input{background:#1e293b;color:#fff;border:1px solid #334155;padding:10px;border-radius:12px;font-size:14px;width:100%}
+.tog{display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:10px 14px;border-radius:12px;margin-bottom:12px;font-size:14px}
+.box{background:#1e293b;border-radius:18px;padding:24px 16px;flex-grow:1;display:flex;align-items:center;justify-content:center;text-align:center;direction:rtl;border:1px solid #334155;margin-bottom:12px}
+.ar{font-family:serif;font-size:34px;line-height:2.1}
+.w{display:inline-block;padding:2px 6px;border-radius:8px}
+.hid{color:transparent;background:#334155}
+.ok{color:#34d399;background:rgba(16,185,129,.2)}
+.err{color:#f87171;background:rgba(239,68,68,.2);text-decoration:underline}
+.st{text-align:center;font-size:13px;color:#94a3b8;min-height:36px;margin-bottom:12px}
+.nav{display:flex;gap:10px;margin-bottom:14px}
+.nav button{flex:1;background:#1e293b;border:1px solid #334155;color:#fff;padding:10px;border-radius:12px;font-size:14px}
+.mic-w{display:flex;justify-content:center}
+.mic{width:74px;height:74px;border-radius:50%;border:none;background:#10b981;color:#064e3b;font-size:28px}
+.mic.rec{background:#ef4444;color:#fff}
+.mod{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);justify-content:center;align-items:center;padding:20px}
+.mod-c{background:#1e293b;padding:20px;border-radius:16px;width:100%;max-width:380px}
+.mod-c button{margin-top:12px;width:100%;padding:10px;background:#10b981;border:none;border-radius:10px;font-weight:700}
+</style>
 </head>
 <body>
-
-  <header>
-    <h1>📖 Quran Check</h1>
-    <button class="settings-btn" onclick="openSettings()">⚙️ Точность (Groq AI)</button>
-  </header>
-
-  <div class="controls">
-    <select id="surahSelect" onchange="loadSurah()"></select>
-    <select id="ayahSelect" onchange="renderAyah()"></select>
-  </div>
-
-  <div class="toggle-row">
-    <span>🙈 Скрывать слова (проверка хифза)</span>
-    <input type="checkbox" id="hideMode" style="width: 20px; height: 20px;" onchange="renderAyah()">
-  </div>
-
-  <div class="ayah-box" onclick="revealHint()">
-    <div id="ayahContainer" class="arabic-text"></div>
-  </div>
-
-  <div id="statusBar" class="status-bar">Нажми на микрофон и читай аят</div>
-
-  <div class="nav-btns">
-    <button onclick="prevAyah()">⬅️ Пред. аят</button>
-    <button onclick="renderAyah()">🔄 Сброс</button>
-    <button onclick="nextAyah()">След. аят ➡️</button>
-  </div>
-
-  <div class="mic-wrapper">
-    <button id="micBtn" class="mic-btn" onclick="toggleRecording()">🎙️</button>
-  </div>
-
-  <div id="settingsModal" class="modal">
-    <div class="modal-content">
-      <h3>Настройка ИИ-распознавания (Groq)</h3>
-      <p>Вставь бесплатный API-ключ Groq (Whisper Large v3) или оставь пустым для встроенного распознавания.</p>
-      <input type="password" id="groqKeyInput" placeholder="gsk_..." />
-      <button onclick="saveSettings()">Сохранить</button>
-    </div>
-  </div>
-
+<header>
+<h1>📖 Quran Check</h1>
+<button class="btn-s" onclick="openM()">⚙️ Groq AI</button>
+</header>
+<div class="row">
+<select id="sSel" onchange="loadS()"></select>
+<select id="aSel" onchange="showA()"></select>
+</div>
+<div class="tog">
+<span>🙈 Скрывать слова</span>
+<input type="checkbox" id="hMode" style="width:20px;height:20px" onchange="showA()">
+</div>
+<div class="box" onclick="hint()"><div id="aBox" class="ar"></div></div>
+<div id="st" class="st">Нажми микрофон и читай</div>
+<div class="nav">
+<button onclick="prevA()">⬅️ Пред.</button>
+<button onclick="showA()">🔄 Сброс</button>
+<button onclick="nextA()">След. ➡️</button>
+</div>
+<div class="mic-w"><button id="mBtn" class="mic" onclick="togRec()">🎙️</button></div>
+<div id="mod" class="mod"><div class="mod-c">
+<h3 style="margin-bottom:8px">Ключ Groq AI (необязательно)</h3>
+<input type="password" id="gKey" placeholder="gsk_...">
+<button onclick="saveM()">Сохранить</button>
+</div></div>
 <script>
-const SURAHS = {
-  1: {
-    name: "1. Аль-Фатиха (الفاتحة)",
-    ayahs: [
-      "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
-      "الرَّحْمَٰنِ الرَّحِيمِ",
-      "مَالِكِ يَوْمِ الدِّينِ",
-      "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
-      "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ",
-      "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ"
-    ]
-  },
-  108: {
-    name: "108. Аль-Каусар (الكوثر)",
-    ayahs: [
-      "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
-      "فَصَلِّ لِرَبِّكَ وَانْحَرْ",
-      "إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ"
-    ]
-  },
-  109: {
-    name: "109. Аль-Кафирун (الكافرون)",
-    ayahs: [
-      "قُلْ يَا أَيُّهَا الْكَافِرُونَ",
-      "لَا أَعْبُدُ مَا تَعْبُدُونَ",
-      "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ",
-      "وَلَا أَنَا عَابِدٌ مَّا عَبَدتُّمْ",
-      "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ",
-      "لَكُمْ دِينُكُمْ وَلِيَ دِينِ"
-    ]
-  },
-  110: {
-    name: "110. Ан-Наср (النصر)",
-    ayahs: [
-      "إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ",
-      "وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا",
-      "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ إِنَّهُ كَانَ تَوَّابًا"
-    ]
-  },
-  111: {
-    name: "111. Аль-Масад (المسد)",
-    ayahs: [
-      "تَبَّتْ يَدَا أَبِي لَهَبٍ وَتَبَّ",
-      "مَا أَغْنَىٰ عَنْهُ مَالُهُ وَمَا كَسَبَ",
-      "سَيَصْلَىٰ نَارًا ذَاتَ لَهَبٍ",
-      "وَامْرَأَتُهُ حَمَّالَةَ الْحَطَبِ",
-      "فِي جِيدِهَا حَبْلٌ مِّن مَّسَدٍ"
-    ]
-  },
-  112: {
-    name: "112. Аль-Ихлас (الإخلاص)",
-    ayahs: [
-      "قُلْ هُوَ اللَّهُ أَحَدٌ",
-      "اللَّهُ الصَّمَدُ",
-      "لَمْ يَلِدْ وَلَمْ يُولَدْ",
-      "وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ"
-    ]
-  },
-  113: {
-    name: "113. Аль-Фалак (الفلق)",
-    ayahs: [
-      "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ",
-      "مِن شَرِّ مَا خَلَقَ",
-      "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ",
-      "وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ",
-      "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ"
-    ]
-  },
-  114: {
-    name: "114. Ан-Нас (الناس)",
-    ayahs: [
-      "قُلْ أَعُوذُ بِرَبِّ النَّاسِ",
-      "مَلِكِ النَّاسِ",
-      "إِلَٰهِ النَّاسِ",
-      "مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ",
-      "الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ",
-      "مِنَ الْجِنَّةِ وَالنَّاسِ"
-    ]
-  }
+const DB = {
+1: { n: "1. Аль-Фатиха", a: new Array("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ","الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ","الرَّحْمَٰنِ الرَّحِيمِ","مَالِكِ يَوْمِ الدِّينِ","إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ","اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ","صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ") },
+112: { n: "112. Аль-Ихлас", a: new Array("قُلْ هُوَ اللَّهُ أَحَدٌ","اللَّهُ الصَّمَدُ","لَمْ يَلِدْ وَلَمْ يُولَدْ","وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ") },
+113: { n: "113. Аль-Фалак", a: new Array("قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ","مِن شَرِّ مَا خَلَقَ","وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ","وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ","وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ") },
+114: { n: "114. Ан-Нас", a: new Array("قُلْ أَعُوذُ بِرَبِّ النَّاسِ","مَلِكِ النَّاسِ","إِلَٰهِ النَّاسِ","مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ","الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ","مِنَ الْجِنَّةِ وَالنَّاسِ") }
 };
-
-let ayahs = [];
-let idx = 0;
-let rec = false;
-let recog = null;
-let mRec = null;
-let chunks = [];
+let curA = new Array(), idx = 0, isRec = false, sr = null, mr = null, ch = new Array();
 
 function norm(t) {
-  return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-    .replace(/[^\u0621-\u064A\s]/g, '').replace(/\s+/g, ' ').trim();
-}
-
-function sim(a, b) {
-  if (a === b) return 1;
-  let l = a.length > b.length ? a : b;
-  let s = a.length > b.length ? b : a;
-  if (!l.length) return 1;
-  let c = [];
-  for (let i = 0; i <= l.length; i++) {
-    let v = i;
-    for (let j = 0; j <= s.length; j++) {
-      if (i === 0) c[j] = j;
-      else if (j > 0) {
-        let nv = c[j - 1];
-        if (l[i - 1] !== s[j - 1]) nv = Math.min(nv, v, c[j]) + 1;
-        c[j - 1] = v;
-        v = nv;
-      }
-    }
-    if (i > 0) c[s.length] = v;
-  }
-  return (l.length - c[s.length]) / l.length;
+return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\u0621-\u064A\s]/g,'').replace(/\s+/g,' ').trim();
 }
 
 function init() {
-  document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
-  const sSel = document.getElementById('surahSelect');
-  Object.keys(SURAHS).forEach(k => sSel.add(new Option(SURAHS[k].name, k)));
-  loadSurah();
+document.getElementById('gKey').value = localStorage.getItem('gk') || '';
+const s = document.getElementById('sSel');
+Object.keys(DB).forEach(k => s.add(new Option(DB[k].n, k)));
+loadS();
 }
 
-function loadSurah() {
-  const num = document.getElementById('surahSelect').value || 1;
-  ayahs = SURAHS[num].ayahs;
-  const aSel = document.getElementById('ayahSelect');
-  aSel.innerHTML = '';
-  ayahs.forEach((_, i) => aSel.add(new Option('Аят ' + (i + 1), i)));
-  idx = 0;
-  renderAyah();
+function loadS() {
+const k = document.getElementById('sSel').value || 1;
+curA = DB[k].a;
+const a = document.getElementById('aSel');
+a.innerHTML = '';
+curA.forEach((_, i) => a.add(new Option('Аят ' + (i + 1), i)));
+idx = 0;
+showA();
 }
 
-function renderAyah() {
-  idx = parseInt(document.getElementById('ayahSelect').value || 0);
-  const text = ayahs[idx];
-  if (!text) return;
-  const hide = document.getElementById('hideMode').checked;
-  const box = document.getElementById('ayahContainer');
-  box.innerHTML = '';
-  text.split(' ').forEach(w => {
-    const sp = document.createElement('span');
-    sp.textContent = w;
+function showA() {
+idx = parseInt(document.getElementById('aSel').value || 0);
+const h = document.getElementById('hMode').checked;
+const box = document.getElementById('aBox');
+box.innerHTML = '';
+curA[idx].split(' ').forEach(w => {
+const sp = document.createElement('span');
+sp.textContent = w;
+sp.className = 'w' + (h ? ' hid' : '');
+sp.dataset.n = norm(w);
+box.appendChild(sp);
+box.appendChild(document.createTextNode(' '));
+});
+document.getElementById('st').textContent = 'Нажми микрофон и читай';
+}
+
+function hint() {
+const x = document.querySelector('.hid');
+if (x) x.classList.remove('hid');
+}
+
+function check(txt) {
+const sw = norm(txt).split(' ').filter(Boolean);
+document.querySelectorAll('.w').forEach((sp, i) => {
+sp.classList.remove('hid');
+const tn = sp.dataset.n;
+if (!tn) return;
+if (sw.includes(tn)) { sp.classList.add('ok'); sp.classList.remove('err'); }
+else if (sw.length > i) { sp.classList.add('err'); sp.classList.remove('ok'); }
+});
+document.getElementById('st').textContent = 'Услышано: ' + txt;
+}
+
+function togRec() {
+const k = localStorage.getItem('gk');
+if (k) runG(k); else runB();
+}
+
+function runB() {
+const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!API) { document.getElementById('st').textContent = 'Браузер не поддерживает. Введи ключ Groq.'; return; }
+if (isRec && sr) { sr.stop(); return; }
+sr = new API();
+sr.lang = 'ar-SA';
+sr.continuous = true;
+sr.interimResults = true;
+sr.onstart = () => { isRec = true; document.getElementById('mBtn').classList.add('rec'); document.getElementById('st').textContent = 'Слушаю...'; };
+sr.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i].item(0).transcript + ' '; check(t.trim()); };
+sr.onerror = e => { document.getElementById('st').textContent = 'Ошибка: ' + e.error; };
+sr.onend = () => { isRec = false; document.getElementById('mBtn').classList.remove('rec'); };
+sr.start();
+}
+
+async function runG(k) {
+if (isRec && mr) { mr.stop(); return; }
+try {
+const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+mr = new MediaRecorder(st);
+ch = new Array();
+mr.ondataavailable = e => ch.push(e.data);
+mr.onstop = async () => {
+isRec = false; document.getElementById('mBtn').classList.remove('rec');
+document.getElementById('st').textContent = 'ИИ проверяет...';
+const fd = new FormData();
+fd.append('file', new Blob(ch, { type: 'audio/webm' }), 'a.webm');
+fd.append('model', 'whisper-large-v3');
+fd.append('language', 'ar');
+const u = 'https:/' + '/https://groq.com';
+const r = await fetch(u, { method: 'POST', headers: { 'Authorization': 'Bearer ' + k }, body: fd });
+const d = await r.json();
+if (d.text) check(d.text); else document.getElementById('st').textContent = 'Ошибка Groq';
+st.getTracks().forEach(t => t.stop());
+};
+mr.start(); isRec = true; document.getElementById('mBtn').classList.add('rec');
+document.getElementById('st').textContent = 'Запись... Нажми снова, когда закончишь';
+} catch (e) { document.getElementById('st').textContent = 'Нет доступа к микрофону'; }
+}
+
+function prevA() { if (idx > 0) { document.getElementById('aSel').value = idx - 1; showA(); } }
+function nextA() { if (idx < curA.length - 1) { document.getElementById('aSel').value = idx + 1; showA(); } }
+function openM() { document.getElementById('mod').style.display = 'flex'; }
+function saveM() { localStorage.setItem('gk', document.getElementById('gKey').value.trim()); document.getElementById('mod').style.display = 'none'; }
+init();
+</script>
+</body>
+</html>
