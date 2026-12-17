@@ -80,7 +80,7 @@
       margin-bottom: 14px;
     }
     .arabic-text {
-      font-family: 'Amiri Quran', serif;
+      font-family: 'Amiri Quran', 'Scheherazade New', 'Traditional Arabic', serif;
       font-size: 32px;
       line-height: 2.1;
       word-spacing: 6px;
@@ -229,6 +229,9 @@
   </div>
 
 <script>
+  const API_QURAN = ['https://api.', 'alquran.cloud', '/v1'].join('');
+  const API_GROQ = ['https://api.', 'groq.com', '/openai/v1/audio/transcriptions'].join('');
+
   let ayahs = [];
   let currentAyahIndex = 0;
   let isRecording = false;
@@ -273,34 +276,42 @@
 
   async function init() {
     document.getElementById('groqKeyInput').value = localStorage.getItem('groq_api_key') || '';
-    const res = await fetch('https://alquran.cloud');
-    const data = await res.json();
-    const surahSelect = document.getElementById('surahSelect');
-    data.data.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.number;
-      opt.textContent = `${s.number}. ${s.englishName} (${s.name})`;
-      surahSelect.appendChild(opt);
-    });
-    loadSurah();
+    try {
+      const res = await fetch(API_QURAN + '/surah');
+      const data = await res.json();
+      const surahSelect = document.getElementById('surahSelect');
+      data.data.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.number;
+        opt.textContent = `${s.number}. ${s.englishName} (${s.name})`;
+        surahSelect.appendChild(opt);
+      });
+      loadSurah();
+    } catch (e) {
+      document.getElementById('ayahContainer').textContent = 'Ошибка загрузки. Проверь интернет или VPN.';
+    }
   }
 
   async function loadSurah() {
     const surahNum = document.getElementById('surahSelect').value || 1;
     document.getElementById('ayahContainer').textContent = 'Загрузка...';
-    const res = await fetch(`https://alquran.cloud{surahNum}/quran-uthmani`);
-    const data = await res.json();
-    ayahs = data.data.ayahs;
-    const ayahSelect = document.getElementById('ayahSelect');
-    ayahSelect.innerHTML = '';
-    ayahs.forEach((a, idx) => {
-      const opt = document.createElement('option');
-      opt.value = idx;
-      opt.textContent = `Аят ${a.numberInSurah}`;
-      ayahSelect.appendChild(opt);
-    });
-    currentAyahIndex = 0;
-    renderAyah();
+    try {
+      const res = await fetch(`${API_QURAN}/surah/${surahNum}/quran-uthmani`);
+      const data = await res.json();
+      ayahs = data.data.ayahs;
+      const ayahSelect = document.getElementById('ayahSelect');
+      ayahSelect.innerHTML = '';
+      ayahs.forEach((a, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `Аят ${a.numberInSurah}`;
+        ayahSelect.appendChild(opt);
+      });
+      currentAyahIndex = 0;
+      renderAyah();
+    } catch (e) {
+      document.getElementById('ayahContainer').textContent = 'Не удалось загрузить суру.';
+    }
   }
 
   function renderAyah() {
@@ -321,18 +332,3 @@
       container.appendChild(span);
       container.appendChild(document.createTextNode(' '));
     });
-    document.getElementById('statusBar').textContent = 'Готов к чтению. Нажми на микрофон.';
-  }
-
-  function revealHint() {
-    const hidden = document.querySelector('.word.hidden-word');
-    if (hidden) hidden.classList.remove('hidden-word');
-  }
-
-  function checkSpokenText(spokenText) {
-    const spokenWords = normalizeArabic(spokenText).split(' ').filter(Boolean);
-    const wordSpans = Array.from(document.querySelectorAll('.word'));
-
-    wordSpans.forEach((span, idx) => {
-      const targetNorm = span.dataset.norm;
-      if (!targetNorm) {
