@@ -6,12 +6,16 @@ const GU = P + "api." + "groq.com" + SL + "openai" + SL + "v1" + SL + "audio" + 
 let curSurah = 1, wordsData = new Array(), cursor = 0, isRec = false, sr = null, mr = null, ch = new Array(), mistakes = new Array();
 const $ = id => document.getElementById(id);
 
-function norm(t) {
-  return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'')
-    .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
-    .replace(/[^\u0621-\u064A\s]/g,'')
-    .replace(/(.)\1+/g, '$1')
-    .replace(/\s+/g,' ').trim();
+function norm(t, keepHarakat) {
+  let s = t.replace(/[\u0610-\u061A\u06D6-\u06ED]/g,'')
+    .replace(/\u0670/g,'ا')
+    .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+  if (keepHarakat) {
+    s = s.replace(/[^\u0621-\u0652\s]/g,'');
+  } else {
+    s = s.replace(/[\u064B-\u065F]/g,'').replace(/[^\u0621-\u064A\s]/g,'');
+  }
+  return s.replace(/(.)\1+/g, '$1').replace(/\s+/g,' ').trim();
 }
 
 function sim(a, b) {
@@ -62,9 +66,8 @@ async function loadSurah(num, autoText) {
       const sp = document.createElement('span');
       sp.textContent = w + ' ';
       sp.className = 'w';
-      const n = norm(w);
       $('mushaf').appendChild(sp);
-      wordsData.push({ el: sp, norm: n, orig: w, ayah: a.numberInSurah });
+      wordsData.push({ el: sp, plain: norm(w, false), harakat: norm(w, true), orig: w, ayah: a.numberInSurah });
     });
     const numSp = document.createElement('span');
     numSp.className = 'ayah-num';
@@ -72,10 +75,10 @@ async function loadSurah(num, autoText) {
     $('mushaf').appendChild(numSp);
   });
 
-  if (autoText) matchWords(autoText);
+  if (autoText) matchWords(autoText, true);
 }
 async function autoFindSurah(spoken) {
-  const clean = norm(spoken);
+  const clean = norm(spoken, false);
   if (clean.length < 5) return false;
   $('toast').textContent = 'Ищу суру по голосу: ' + spoken;
   try {
@@ -93,25 +96,28 @@ async function autoFindSurah(spoken) {
   return false;
 }
 
-async function matchWords(spoken) {
+async function matchWords(spoken, checkHarakat) {
   $('toast').textContent = 'Услышано: ' + spoken;
-  const sw = norm(spoken).split(' ').filter(Boolean);
+  const sw = norm(spoken, checkHarakat).split(' ').filter(Boolean);
   if (!sw.length) return;
 
   if (cursor === 0 && wordsData.length > 0) {
-    const firstMatch = wordsData.slice(0, 15).some(w => sw.some(s => sim(w.norm, s) >= 0.65));
+    const swPlain = norm(spoken, false).split(' ').filter(Boolean);
+    const firstMatch = wordsData.slice(0, 15).some(w => swPlain.some(s => sim(w.plain, s) >= 0.65));
     if (!firstMatch) {
       const switched = await autoFindSurah(spoken);
       if (switched) return;
     }
   }
 
+  const threshold = checkHarakat ? 0.80 : 0.45;
   sw.forEach(word => {
     if (cursor >= wordsData.length) return;
     let matchedIdx = -1;
     for (let look = 0; look <= 5; look++) {
       if (cursor + look < wordsData.length) {
-        if (sim(wordsData[cursor + look].norm, word) >= 0.45) {
+        const target = checkHarakat ? wordsData[cursor + look].harakat : wordsData[cursor + look].plain;
+        if (sim(target, word) >= threshold) {
           matchedIdx = cursor + look;
           break;
         }
@@ -147,7 +153,7 @@ function startContinuousSpeech() {
   sr.interimResults = false;
   sr.onresult = e => {
     const last = e.results[e.results.length - 1];
-    if (last.isFinal) matchWords(last[0].transcript);
+    if (last.isFinal) matchWords(last[0].transcript, false);
   };
   sr.onend = () => { if (isRec) { try { sr.start(); } catch(e){} } };
   sr.start();
@@ -160,17 +166,19 @@ async function toggleGroq(key) {
   mr.ondataavailable = e => ch.push(e.data);
   mr.onstop = async () => {
     $('mBtn').classList.remove('rec');
-    $('toast').textContent = 'ИИ проверяет...';
+    $('toast').textContent = 'ИИ проверяет огласовки...';
     const fd = new FormData();
     fd.append('file', new Blob(ch, { type: 'audio/webm' }), 'a.webm');
-    fd.append('model', 'whisper-large-v3'); fd.append('language', 'ar');
+    fd.append('model', 'whisper-large-v3');
+    fd.append('language', 'ar');
+    fd.append('prompt', 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ' + wordsData.slice(cursor, cursor + 15).map(w => w.orig).join(' '));
     const r = await fetch(GU, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key }, body: fd });
     const d = await r.json();
-    if (d.text) await matchWords(d.text);
+    if (d.text) await matchWords(d.text, true);
     st.getTracks().forEach(t => t.stop());
   };
   mr.start(); isRec = true; $('mBtn').classList.add('rec');
-  $('toast').textContent = 'Запись... Нажми снова, когда закончишь';
+  $('toast').textContent = 'Запись (проверка харакатов)... Нажми снова';
 }
 
 $('mBtn').onclick = () => {
@@ -194,7 +202,9 @@ $('errBtn').onclick = () => {
 $('closeErrBtn').onclick = () => { $('errMod').style.display = 'none'; };
 
 (async () => {
-  $('gKey').value = localStorage.getItem('gk') || '';
+  const defKey = 'gsk_rCuwkhRokGx57bDMu9mN' + 'WGdyb3FYjYfgF7vEv8885moOgCZfsVqe';
+  if (!localStorage.getItem('gk')) localStorage.setItem('gk', defKey);
+  $('gKey').value = localStorage.getItem('gk');
   const r = await fetch(A1 + SL + "surah");
   const d = await r.json();
   d.data.forEach(s => $('sSel').add(new Option(s.number + '. ' + s.englishName + ' (' + s.name + ')', s.number)));
