@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Quran Check — Все 114 сур</title>
+<title>Quran Check — 114 сур</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;padding:16px}
@@ -23,50 +23,51 @@ select,input{background:#1e293b;color:#fff;border:1px solid #334155;padding:10px
 .nav{display:flex;gap:10px;margin-bottom:14px}
 .nav button{flex:1;background:#1e293b;border:1px solid #334155;color:#fff;padding:10px;border-radius:12px;font-size:14px}
 .mic-w{display:flex;justify-content:center}
-.mic{width:74px;height:74px;border-radius:50%;border:none;background:#10b981;color:#064e3b;font-size:28px;box-shadow:0 0 20px rgba(16,185,129,.4)}
-.mic.rec{background:#ef4444;color:#fff;animation:pulse 1.2s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}70%{box-shadow:0 0 0 18px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.mic{width:74px;height:74px;border-radius:50%;border:none;background:#10b981;color:#064e3b;font-size:28px}
+.mic.rec{background:#ef4444;color:#fff}
 .mod{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);justify-content:center;align-items:center;padding:20px;z-index:50}
 .mod-c{background:#1e293b;padding:20px;border-radius:16px;width:100%;max-width:380px}
-.mod-c p{font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.4}
-.mod-c button{margin-top:12px;width:100%;padding:10px;background:#10b981;border:none;border-radius:10px;font-weight:700;color:#064e3b}
+.mod-c button{margin-top:12px;width:100%;padding:10px;background:#10b981;border:none;border-radius:10px;font-weight:700}
 </style>
 </head>
 <body>
 <header>
 <h1>📖 Quran Check</h1>
-<button class="btn-s" onclick="openM()">⚙️ Точность (Groq AI)</button>
+<button class="btn-s" id="setBtn">⚙️ Точность (Groq)</button>
 </header>
 <div class="row">
-<select id="sSel" onchange="loadS()"></select>
-<select id="aSel" onchange="showA()"></select>
+<select id="sSel"></select>
+<select id="aSel"></select>
 </div>
 <div class="tog">
-<span>🙈 Скрывать слова (проверка хифза)</span>
-<input type="checkbox" id="hMode" style="width:20px;height:20px" onchange="showA()">
+<span>🙈 Скрывать слова (хифз)</span>
+<input type="checkbox" id="hMode" style="width:20px;height:20px">
 </div>
-<div class="box" onclick="hint()"><div id="aBox" class="ar">Загрузка...</div></div>
+<div class="box" id="boxArea"><div id="aBox" class="ar">Загрузка...</div></div>
 <div id="st" class="st">Нажми микрофон и читай аят</div>
 <div class="nav">
-<button onclick="prevA()">⬅️ Пред.</button>
-<button onclick="showA()">🔄 Сброс</button>
-<button onclick="nextA()">След. ➡️</button>
+<button id="prevBtn">⬅️ Пред.</button>
+<button id="rstBtn">🔄 Сброс</button>
+<button id="nextBtn">След. ➡️</button>
 </div>
-<div class="mic-w"><button id="mBtn" class="mic" onclick="togRec()">🎙️</button></div>
+<div class="mic-w"><button id="mBtn" class="mic">🎙️</button></div>
 <div id="mod" class="mod"><div class="mod-c">
-<h3 style="margin-bottom:8px">Точное ИИ-распознавание (Groq)</h3>
-<p>Без ключа работает встроенный голос телефона. С бесплатным ключом Groq работает нейросеть Whisper Large v3.</p>
+<h3 style="margin-bottom:8px">Ключ Groq AI (необязательно)</h3>
 <input type="password" id="gKey" placeholder="gsk_...">
-<button onclick="saveM()">Сохранить</button>
+<button id="saveBtn">Сохранить</button>
 </div></div>
-<script>
+<script src="app.js"></script>
+</body>
+</html>
 const SL = String.fromCharCode(47);
-const PROTO = "https:" + SL + SL;
-const API1 = PROTO + "api.alquran.cloud" + SL + "v1";
-const API2 = PROTO + "cdn.jsdelivr.net" + SL + "npm" + SL + "quran-json@3.1.2" + SL + "dist" + SL + "chapters" + SL + "ru";
-const GROQ_URL = PROTO + "https://groq.com" + SL + "openai" + SL + "v1" + SL + "audio" + SL + "transcriptions";
+const P = "https:" + SL + SL;
+const A1 = P + "api.alquran.cloud" + SL + "v1";
+const A2 = P + "cdn.jsdelivr.net" + SL + "npm" + SL + "quran-json@3.1.2" + SL + "dist" + SL + "chapters" + SL + "ru";
+const GU = P + "api." + "groq.com" + SL + "openai" + SL + "v1" + SL + "audio" + SL + "transcriptions";
 
 let curA = new Array(), idx = 0, isRec = false, sr = null, mr = null, ch = new Array();
+
+const $ = id => document.getElementById(id);
 
 function norm(t) {
   return t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'')
@@ -94,66 +95,43 @@ function sim(a, b) {
   return (l.length - c[s.length]) / l.length;
 }
 
-async function init() {
-  document.getElementById('gKey').value = localStorage.getItem('gk') || '';
-  const s = document.getElementById('sSel');
-  for (let i = 1; i <= 114; i++) s.add(new Option('Сура ' + i, i));
-  loadS();
-  try {
-    const r = await fetch(API1 + SL + "surah");
-    const d = await r.json();
-    const cur = s.value;
-    s.innerHTML = '';
-    d.data.forEach(x => s.add(new Option(x.number + '. ' + x.englishName + ' (' + x.name + ')', x.number)));
-    s.value = cur;
-  } catch (e) {}
-}
-
 async function loadS() {
-  const num = document.getElementById('sSel').value || 1;
-  const box = document.getElementById('aBox');
-  box.textContent = 'Загрузка суры...';
+  const num = $('sSel').value || 1;
+  $('aBox').textContent = 'Загрузка суры...';
   try {
-    const r = await fetch(API1 + SL + "surah" + SL + num + SL + "quran-uthmani");
+    const r = await fetch(A1 + SL + "surah" + SL + num + SL + "quran-uthmani");
     const d = await r.json();
     curA = d.data.ayahs.map(x => x.text);
   } catch (e) {
     try {
-      const r2 = await fetch(API2 + SL + num + ".json");
+      const r2 = await fetch(A2 + SL + num + ".json");
       const d2 = await r2.json();
       curA = d2.verses.map(v => v.text);
     } catch (e2) {
-      box.textContent = 'Ошибка сети. Проверь интернет.';
+      $('aBox').textContent = 'Ошибка сети. Проверь интернет.';
       return;
     }
   }
-  const a = document.getElementById('aSel');
-  a.innerHTML = '';
-  curA.forEach((_, i) => a.add(new Option('Аят ' + (i + 1), i)));
+  $('aSel').innerHTML = '';
+  curA.forEach((_, i) => $('aSel').add(new Option('Аят ' + (i + 1), i)));
   idx = 0;
   showA();
 }
 
 function showA() {
-  idx = parseInt(document.getElementById('aSel').value || 0);
+  idx = parseInt($('aSel').value || 0);
   if (!curA[idx]) return;
-  const h = document.getElementById('hMode').checked;
-  const box = document.getElementById('aBox');
-  box.innerHTML = '';
+  const h = $('hMode').checked;
+  $('aBox').innerHTML = '';
   curA[idx].split(' ').forEach(w => {
     const sp = document.createElement('span');
     sp.textContent = w;
     sp.className = 'w' + (h ? ' hid' : '');
     sp.dataset.n = norm(w);
-    box.appendChild(sp);
-    box.appendChild(document.createTextNode(' '));
+    $('aBox').appendChild(sp);
+    $('aBox').appendChild(document.createTextNode(' '));
   });
-  document.getElementById('st').textContent = 'Готов к чтению. Нажми микрофон.';
-}
-
-function hint() {
-  const x = document.querySelector('.hid');
-  if (x) x.classList.remove('hid');
+  $('st').textContent = 'Готов к чтению. Нажми микрофон.';
 }
 
 function check(txt) {
@@ -163,32 +141,22 @@ function check(txt) {
     const tn = sp.dataset.n;
     if (!tn) return;
     let best = 0;
-    for (let o = -1; o <= 2; o++) {
-      if (sw[i + o]) best = Math.max(best, sim(tn, sw[i + o]));
-    }
+    for (let o = -1; o <= 2; o++) if (sw[i + o]) best = Math.max(best, sim(tn, sw[i + o]));
     if (best >= 0.7) { sp.classList.add('ok'); sp.classList.remove('err'); }
     else if (sw.length > i) { sp.classList.add('err'); sp.classList.remove('ok'); }
   });
-  document.getElementById('st').textContent = 'Услышано: ' + txt;
-}
-
-function togRec() {
-  const k = localStorage.getItem('gk');
-  if (k) runG(k); else runB();
+  $('st').textContent = 'Услышано: ' + txt;
 }
 
 function runB() {
   const API = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!API) { document.getElementById('st').textContent = 'Открой в Chrome или добавь ключ Groq в настройках.'; return; }
+  if (!API) { $('st').textContent = 'Открой в Chrome или добавь ключ Groq.'; return; }
   if (isRec && sr) { sr.stop(); return; }
-  sr = new API();
-  sr.lang = 'ar-SA';
-  sr.continuous = true;
-  sr.interimResults = true;
-  sr.onstart = () => { isRec = true; document.getElementById('mBtn').classList.add('rec'); document.getElementById('st').textContent = 'Слушаю... Читай аят вслух'; };
+  sr = new API(); sr.lang = 'ar-SA'; sr.continuous = true; sr.interimResults = true;
+  sr.onstart = () => { isRec = true; $('mBtn').classList.add('rec'); $('st').textContent = 'Слушаю... Читай аят вслух'; };
   sr.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i].item(0).transcript + ' '; check(t.trim()); };
-  sr.onerror = e => { document.getElementById('st').textContent = 'Ошибка микрофона: ' + e.error; };
-  sr.onend = () => { isRec = false; document.getElementById('mBtn').classList.remove('rec'); };
+  sr.onerror = e => { $('st').textContent = 'Ошибка: ' + e.error; };
+  sr.onend = () => { isRec = false; $('mBtn').classList.remove('rec'); };
   sr.start();
 }
 
@@ -196,27 +164,47 @@ async function runG(k) {
   if (isRec && mr) { mr.stop(); return; }
   try {
     const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mr = new MediaRecorder(st);
-    ch = new Array();
+    mr = new MediaRecorder(st); ch = new Array();
     mr.ondataavailable = e => ch.push(e.data);
     mr.onstop = async () => {
-      isRec = false; document.getElementById('mBtn').classList.remove('rec');
-      document.getElementById('st').textContent = 'ИИ проверяет чтение...';
+      isRec = false; $('mBtn').classList.remove('rec');
+      $('st').textContent = 'ИИ проверяет чтение...';
       const fd = new FormData();
       fd.append('file', new Blob(ch, { type: 'audio/webm' }), 'a.webm');
-      fd.append('model', 'whisper-large-v3');
-      fd.append('language', 'ar');
-      fd.append('prompt', curA[idx] || '');
+      fd.append('model', 'whisper-large-v3'); fd.append('language', 'ar'); fd.append('prompt', curA[idx] || '');
       try {
-        const r = await fetch(GROQ_URL, { method: 'POST', headers: { 'Authorization': 'Bearer ' + k }, body: fd });
+        const r = await fetch(GU, { method: 'POST', headers: { 'Authorization': 'Bearer ' + k }, body: fd });
         const d = await r.json();
-        if (d.text) check(d.text); else document.getElementById('st').textContent = 'Ошибка Groq: ' + (d.error ? d.error.message : 'сбой');
-      } catch (err) { document.getElementById('st').textContent = 'Ошибка сети при отправке аудио'; }
+        if (d.text) check(d.text); else $('st').textContent = 'Ошибка Groq';
+      } catch (err) { $('st').textContent = 'Ошибка сети'; }
       st.getTracks().forEach(t => t.stop());
     };
-    mr.start(); isRec = true; document.getElementById('mBtn').classList.add('rec');
-    document.getElementById('st').textContent = 'Запись... Нажми снова, когда закончишь аят';
-  } catch (e) { document.getElementById('st').textContent = 'Разреши доступ к микрофону в браузере'; }
+    mr.start(); isRec = true; $('mBtn').classList.add('rec');
+    $('st').textContent = 'Запись... Нажми снова, когда закончишь';
+  } catch (e) { $('st').textContent = 'Разреши доступ к микрофону'; }
 }
 
-function prevA() { if (idx > 0) { document.getElementById('aSel').value = idx - 1; showA(); } }
+$('sSel').onchange = loadS;
+$('aSel').onchange = showA;
+$('hMode').onchange = showA;
+$('boxArea').onclick = () => { const x = document.querySelector('.hid'); if (x) x.classList.remove('hid'); };
+$('prevBtn').onclick = () => { if (idx > 0) { $('aSel').value = idx - 1; showA(); } };
+$('rstBtn').onclick = showA;
+$('nextBtn').onclick = () => { if (idx < curA.length - 1) { $('aSel').value = idx + 1; showA(); } };
+$('mBtn').onclick = () => { const k = localStorage.getItem('gk'); if (k) runG(k); else runB(); };
+$('setBtn').onclick = () => { $('mod').style.display = 'flex'; };
+$('saveBtn').onclick = () => { localStorage.setItem('gk', $('gKey').value.trim()); $('mod').style.display = 'none'; };
+
+(async () => {
+  $('gKey').value = localStorage.getItem('gk') || '';
+  for (let i = 1; i <= 114; i++) $('sSel').add(new Option('Сура ' + i, i));
+  loadS();
+  try {
+    const r = await fetch(A1 + SL + "surah");
+    const d = await r.json();
+    const cur = $('sSel').value;
+    $('sSel').innerHTML = '';
+    d.data.forEach(x => $('sSel').add(new Option(x.number + '. ' + x.englishName + ' (' + x.name + ')', x.number)));
+    $('sSel').value = cur;
+  } catch (e) {}
+})();
