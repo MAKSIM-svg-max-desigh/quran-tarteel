@@ -1,4 +1,5 @@
 {
+  "id": "quran-check-app",
   "name": "Quran Check — Проверка чтения",
   "short_name": "Quran Check",
   "description": "Бесплатная проверка чтения и заучивания Корана с подсветкой ошибок и харакатов",
@@ -10,16 +11,16 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "https://githubusercontent.com",
+      "src": "https://postimg.cc",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "https://githubassets.com",
+      "src": "https://postimg.cc",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "maskable"
     }
   ]
 }
